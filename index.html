@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Sentiment Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <h1>Product Sentiment Analyzer</h1>
+        <p>AI Based Customer Review Analysis</p>
+    </header>
+
+    <main>
+        <section class="search-box">
+            <h2>Enter Customer Reviews</h2>
+
+            <form action="/analyze" method="POST">
+                <input type="text" name="product_name" placeholder="Enter Product Name" required>
+                <textarea name="reviews" placeholder="Enter one customer review per line..." rows="6" required
+                    style="width:100%; padding:12px; margin-bottom:15px;"></textarea>
+
+                <button type="submit">Analyze Reviews</button>
+            </form>
+        </section>
+
+        {% if results is defined %}
+        <section class="dashboard">
+            <h2>Sentiment Dashboard</h2>
+            {% if product_name %}
+            <h3>Product Name: {{ product_name }}</h3>
+            {% endif %}
+            <a href="/download">
+                <button type="button">Download Reviews CSV</button>
+            </a>
+            <div class="card">
+                <h3>Total Reviews</h3>
+                <p>{{ total_reviews }}</p>
+            </div>
+
+            <div class="cards">
+                <div class="card positive">
+                    <h3>Positive</h3>
+                    <p>{{ positive }}</p>
+                </div>
+
+                <div class="card negative">
+                    <h3>Negative</h3>
+                    <p>{{ negative }}</p>
+                </div>
+
+                <div class="card neutral">
+                    <h3>Neutral</h3>
+                    <p>{{ neutral }}</p>
+                </div>
+            </div>
+            <h2>Sentiment Distribution Chart</h2>
+
+            <canvas id="sentimentChart"></canvas>
+            <h2>Sentiment Comparison</h2>
+            <canvas id="barChart"></canvas>
+
+            <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+            <script>
+                const ctx = document.getElementById('sentimentChart');
+
+                new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Positive', 'Negative', 'Neutral'],
+                        datasets: [{
+                            data: [
+                                Number("{{ positive }}"),
+                                Number("{{ negative }}"),
+                                Number("{{ neutral }}")
+                            ]
+                        }]
+                    }
+                });
+                const bar = document.getElementById('barChart');
+
+                new Chart(bar, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Positive', 'Negative', 'Neutral'],
+                        datasets: [{
+                            label: 'Number of Reviews',
+                            data: [
+                                Number("{{ positive }}"),
+                                Number("{{ negative }}"),
+                                Number("{{ neutral }}")
+                            ]
+                        }]
+                    }
+                });
+            </script>
+            <h2>Customer Review Word Cloud</h2>
+
+            <img src="{{ url_for('static', filename='wordcloud.png') }}" alt="Review Word Cloud"
+                style="width:100%; max-width:800px; display:block; margin:auto;">
+            <h2>Product-wise Sentiment Summary</h2>
+
+            {% for product, counts in product_summary.items() %}
+            <h3>{{ product }}</h3>
+            <p>Positive: {{ counts["Positive"] }}</p>
+            <p>Negative: {{ counts["Negative"] }}</p>
+            <p>Neutral: {{ counts["Neutral"] }}</p>
+            {% endfor %}
+            <h2>Product Comparison Chart</h2>
+
+            <div style="width:100%; max-width:800px; margin:auto;">
+                <canvas id="productChart"></canvas>
+            </div>
+
+            <h2>Analysis Results</h2>
+
+            {% for item in results %}
+            <div class="review-item">
+                <p><strong>Review:</strong> {{ item.review }}</p>
+                <p><strong>Sentiment:</strong> {{ item.sentiment }}</p>
+                <hr>
+            </div>
+            {% else %}
+            <p>No reviews entered.</p>
+            {% endfor %}
+            <h2>Review History</h2>
+            <input type="text" id="searchInput" placeholder="Search product or review..." onkeyup="searchReviews()">
+            <select id="sentimentFilter" onchange="searchReviews()">
+                <option value="All">All Reviews</option>
+                <option value="Positive">Positive</option>
+                <option value="Negative">Negative</option>
+                <option value="Neutral">Neutral</option>
+            </select>
+
+            <table border="1" width="100%" cellpadding="10" id="reviewTable">
+                <tr>
+                    <th>Product Name</th>
+                    <th>Review</th>
+                    <th>Sentiment</th>
+                    <th>Action</th>
+                </tr>
+
+                {% for item in history %}
+                <tr>
+                    <td>{{ item["Product Name"] }}</td>
+                    <td>{{ item["Review"] }}</td>
+                    <td>{{ item["Sentiment"] }}</td>
+                    <td>
+                        <form action="/delete_review" method="POST">
+                            <input type="hidden" name="row_index" value="{{ loop.index0 }}">
+                            <button type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </section>
+        {% endif %}
+    </main>
+
+    <footer>
+        <p>Product Sentiment Analyzer | Final Year Project</p>
+    </footer>
+
+    <script id="product-data" type="application/json">
+    {{ product_summary | tojson }}
+</script>
+
+    <script>
+
+
+        const productData = JSON.parse(
+            document.getElementById("product-data").textContent
+        );
+
+        const productNames = Object.keys(productData);
+
+        const positiveData = productNames.map(
+            name => productData[name].Positive
+        );
+
+        const negativeData = productNames.map(
+            name => productData[name].Negative
+        );
+
+        const neutralData = productNames.map(
+            name => productData[name].Neutral
+        );
+
+        new Chart(document.getElementById("productChart"), {
+            type: "bar",
+            data: {
+                labels: productNames,
+                datasets: [
+                    {
+                        label: "Positive",
+                        data: positiveData
+                    },
+                    {
+                        label: "Negative",
+                        data: negativeData
+                    },
+                    {
+                        label: "Neutral",
+                        data: neutralData
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+        function searchReviews() {
+            let input = document.getElementById("searchInput").value.toLowerCase();
+
+            let filter = document.getElementById("sentimentFilter").value;
+
+            let table = document.getElementById("reviewTable");
+            let rows = table.getElementsByTagName("tr");
+
+            for (let i = 1; i < rows.length; i++) {
+                let text = rows[i].textContent.toLowerCase();
+
+                let sentiment = rows[i].cells[2].textContent.trim();
+
+                let matchesSearch = text.includes(input);
+
+                let matchesFilter =
+                    filter === "All" || sentiment === filter;
+
+                if (matchesSearch && matchesFilter) {
+                    rows[i].style.display = "";
+                } else {
+                    rows[i].style.display = "none";
+                }
+            }
+        }
+    </script>
+
+</body>
+
+</html>

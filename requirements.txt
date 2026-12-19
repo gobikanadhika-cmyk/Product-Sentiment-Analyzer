@@ -1,0 +1,8 @@
+Flask
+pandas
+textblob
+beautifulsoup4
+requests
+selenium
+wordcloud
+matplotlib
